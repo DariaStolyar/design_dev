@@ -1,0 +1,28 @@
+- name: Deploy health app
+  hosts: app
+  gather_facts: false
+  tasks:
+    - name: Copy JAR from Nexus
+      ansible.builtin.copy:
+        src: ../app.jar
+        dest: /home/deploy/app.jar
+        mode: "0644"
+      register: jar
+
+    - name: Copy launch script
+      ansible.builtin.copy:
+        src: run_app.sh
+        dest: /home/deploy/run_app.sh
+        mode: "0755"
+
+    - name: Start application
+      ansible.builtin.command: "/home/deploy/run_app.sh {{ 'restart' if jar.changed else 'start' }}"
+
+    - name: Check health
+      ansible.builtin.uri:
+        url: http://localhost:8080/health
+        return_content: true
+      register: health
+      until: health.status == 200 and health.json.status == 'UP'
+      retries: 20
+      delay: 2
