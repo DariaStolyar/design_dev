@@ -1,0 +1,32 @@
+name: lab5
+services:
+  jenkins:
+    build: jenkins
+    ports:
+      - "127.0.0.1:8085:8080"
+    volumes:
+      - jenkins-data:/var/jenkins_home
+      - ./.lab/known_hosts:/etc/ssh/ssh_known_hosts:ro
+  nexus:
+    image: sonatype/nexus3:latest
+    ports:
+      - "127.0.0.1:8081:8081"
+    volumes:
+      - nexus-data:/nexus-data
+  sonar:
+    image: sonarqube:community
+    ports:
+      - "127.0.0.1:9000:9000"
+    volumes:
+      - sonar-data:/opt/sonarqube/data
+  host:
+    init: true
+    build: host
+    ports:
+      - "127.0.0.1:8086:8080"
+    volumes:
+      - ./.lab/deploy.pub:/tmp/deploy.pub:ro
+volumes:
+  jenkins-data:
+  nexus-data:
+  sonar-data:

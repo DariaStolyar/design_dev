@@ -1,0 +1,29 @@
+pipeline {
+    agent any
+    options { disableConcurrentBuilds() }
+    parameters {
+        string(name: 'VERSION', description: 'Номер сборки health-build')
+    }
+    environment {
+        NEXUS_URL = 'http://nexus:8081/repository/health-app'
+    }
+    stages {
+        stage('Download from Nexus') {
+            steps {
+                withCredentials([usernamePassword(credentialsId: 'nexus_cred', usernameVariable: 'NX_USER', passwordVariable: 'NX_PASS')]) {
+                    sh '''
+                        case "$VERSION" in ''|*[!0-9]*) exit 1 ;; esac
+                        curl --fail --silent --show-error -u "$NX_USER:$NX_PASS" "$NEXUS_URL/$VERSION/app.jar" -o app.jar
+                    '''
+                }
+            }
+        }
+        stage('Run Ansible') {
+            steps {
+                withCredentials([sshUserPrivateKey(credentialsId: 'deploy_key', keyFileVariable: 'SSH_KEY')]) {
+                    sh 'ansible-playbook -i ansible/inventory.ini ansible/deploy.yml --private-key "$SSH_KEY"'
+                }
+            }
+        }
+    }
+}

@@ -1,0 +1,41 @@
+pipeline {
+    agent any
+    options { disableConcurrentBuilds() }
+    environment {
+        NEXUS_URL = 'http://nexus:8081/repository/health-app'
+        SONAR_HOST_URL = 'http://sonar:9000'
+    }
+    stages {
+        stage('Build and test') {
+            steps {
+                dir('app') { sh 'mvn -B clean verify' }
+            }
+            post {
+                always {
+                    allure results: [[path: 'app/target/allure-results']]
+                }
+            }
+        }
+        stage('SonarQube Analysis') {
+            steps {
+                withCredentials([string(credentialsId: 'sonar_token', variable: 'SONAR_TOKEN')]) {
+                    dir('app') {
+                        sh 'mvn -B org.sonarsource.scanner.maven:sonar-maven-plugin:5.1.0.4751:sonar -Dsonar.projectKey=health-app -Dsonar.qualitygate.wait=true'
+                    }
+                }
+            }
+        }
+        stage('Upload to Nexus') {
+            steps {
+                withCredentials([usernamePassword(credentialsId: 'nexus_cred', usernameVariable: 'NX_USER', passwordVariable: 'NX_PASS')]) {
+                    sh 'curl --fail --silent --show-error -u "$NX_USER:$NX_PASS" --upload-file app/target/app.jar "$NEXUS_URL/$BUILD_NUMBER/app.jar"'
+                }
+            }
+        }
+        stage('Deploy') {
+            steps {
+                build job: 'health-deploy', parameters: [string(name: 'VERSION', value: env.BUILD_NUMBER)]
+            }
+        }
+    }
+}
